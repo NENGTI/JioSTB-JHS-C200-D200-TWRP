@@ -4,8 +4,8 @@
 # TWRP terminal, and (on success) reboots to system.
 #
 # Usage, two ways:
-#   1) The toolkit runs it for you over adb while TWRP is up:
-#        adb shell sh /tmp/twrp_healthcheck.sh <expected_recovery_sha256> [NOREBOOT]
+#   1) The toolkit leaves it in /cache and TWRP runs it by itself:
+#        sh /cache/twrpkit/health.sh <expected_recovery_sha256> NOREBOOT
 #   2) By hand in TWRP > Advanced > Terminal:
 #        sh /tmp/twrp_healthcheck.sh
 #      (without the expected sha it still checks boot + BCB and reports.)
@@ -80,8 +80,7 @@ if [ -n "$MISC" ]; then
   if [ -z "$BCB" ]; then
     say "[+] misc/BCB : empty — a power cycle returns to Android (no loop trap)"
   else
-    say "[!] misc/BCB : holds '$BCB' — clearing to avoid a recovery loop"
-    dd if=/dev/zero of="$MISC" bs=1 count=64 2>/dev/null && say "[+] misc/BCB : cleared"
+    say "[*] misc/BCB : holds '$BCB' — normal after a software reboot; TWRP clears it when it restarts the box"
   fi
 else
   say "[!] misc/BCB : partition not found (skipping)"

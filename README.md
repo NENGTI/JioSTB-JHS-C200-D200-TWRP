@@ -5,7 +5,10 @@ One-click, check-gated TWRP recovery installer for the Jio set-top box, codename
 
 Built on and crediting **[Massacre80/franklin-twrp](https://github.com/Massacre80/franklin-twrp)**
 and **[Massacre80/jio-stb-root-tools](https://github.com/Massacre80/jio-stb-root-tools)**
-(full list in [`CREDITS.md`](CREDITS.md)). **Tested on the author's own JHSC200.**
+(full list in [`CREDITS.md`](CREDITS.md)).
+
+**Tested:** on a real JHSC200 this TWRP image is in daily use, and `status`, the flash checks and the in-TWRP health
+check of this script were run over Wi-Fi. The C200 image builder rebuilds that image byte for byte. **Not tested:** `unlock` and the actual recovery write *through this script*, and anything on a JHSD200.
 
 > ⚠️ **Read [`DISCLAIMER.md`](DISCLAIMER.md) first.** This unlocks the bootloader and
 > flashes recovery. It can **brick** the box and may **wipe data**. You run it
@@ -33,13 +36,13 @@ two physical steps (pull power, hold button):
    confirmation flashes it and **reads it back to verify**. On any mismatch it
    **restores stock automatically**.
 5. **Health check** — reboots into TWRP and runs an in-recovery script that checks the
-   recovery and boot partitions and the BCB, **prints a PASS/FAIL report in the TWRP
-   terminal**, and reboots to system on success.
+   recovery and boot partitions, then restarts into Android, where the PC reads the PASS/FAIL report.
+   TWRP has no network adb, so the script is left on the box and TWRP runs it by itself. This works over Wi-Fi.
 6. **Rear-button test** — after the box is back, it asks you to test hardware recovery
    entry: **turn the box off, hold the rear pin-hole button** (the one with the arrow,
    near a bottom leg — press it with a long pin/paperclip) **and plug the power back
-   in.** It confirms TWRP came up, then reboots.
-7. **Done** — prints "TWRP flashing done" and does a final reboot to system.
+   in.** TWRP leaves a marker that proves it came up, then restarts the box.
+7. **Done** — prints "TWRP flashing done".
 
 Every write is preceded by a verified backup and followed by a readback check.
 
@@ -49,8 +52,8 @@ Every write is preceded by a verified backup and followed by a readback check.
 
 | Variant | Model (`ro.product.model`) | Device | TWRP image |
 |---|---|---|---|
-| **C200** | `JHSC200` | `franklin` | local repack on the C200 stock kernel/DTB (see [`images/`](images/README.md)) |
-| **D200** | `JHSD200` | `franklin` | upstream Massacre80 release (download it — see [`images/`](images/README.md)) |
+| **C200** | `JHSC200` | `franklin` | built on your PC from the box's own stock kernel/DTB (see [`images/`](images/README.md)) |
+| **D200** | `JHSD200` | `franklin` | upstream Massacre80 release (downloaded after asking — see [`images/`](images/README.md)) |
 
 Amlogic **S905X2 / G12A**, 32-bit userspace, Android 11 (JioOS) or later.
 
@@ -63,10 +66,11 @@ Amlogic **S905X2 / G12A**, 32-bit userspace, Android 11 (JioOS) or later.
   flashing both need root. (This toolkit does **not** root the box.)
 - **adb** reachable to the box (USB, or network adb over Wi-Fi/Ethernet). The scripts
   find `adb` on `PATH`, from `$ADB`, or an `adb`/`adb.exe` next to the toolkit.
-- **python3** on the host (for the `env` patcher).
+- **Python 3.8+** on the host. To build the C200 image also: `python -m pip install cryptography`.
 - A **USB mouse** for driving the TWRP GUI (the IR remote does not control it reliably).
-- The right **image** in place (C200 repack present, or the D200 release downloaded into
-  [`images/`](images/README.md)).
+- An **internet connection**, or the upstream TWRP image already in [`images/`](images/README.md): the script offers to
+  download it (25 MB) from Massacre80's release and checks it. The D200 uses it as it is; for the C200 the
+  script builds the right image from it and the box's own stock recovery (11.4.5).
 
 ---
 
@@ -89,7 +93,7 @@ check:
 
 ```bash
 ./flash-twrp.sh status          # shows model/build/lock, writes nothing
-./flash-twrp.sh --dry-run       # full flow incl. backups, but makes NO writes
+./flash-twrp.sh --dry-run       # all checks, no writes and no backups
 ```
 
 Then the real thing:
@@ -107,7 +111,7 @@ Then the real thing:
 ```bash
 ./flash-twrp.sh unlock                 # bootloader unlock only
 ./flash-twrp.sh flash                  # backup + flash recovery only
-./flash-twrp.sh healthcheck            # run the in-TWRP check (while in TWRP)
+./flash-twrp.sh healthcheck            # restart into TWRP for its check, then the rear button
 ./flash-twrp.sh restore-recovery       # put stock recovery back
 ./flash-twrp.sh restore-env <bin>      # put a stock env backup back
 ```
@@ -137,9 +141,7 @@ Then the real thing:
 - **Stuck in recovery / box won't boot system:** TWRP's BCB-safety service clears a
   plain `boot-recovery` ~40 s after entry, so a power cycle returns to Android. You can
   also `./flash-twrp.sh restore-recovery`.
-- **Manual stock restore from the box (no PC):** the stock recovery backup is kept on
-  the box during a run; from a rooted shell:
-  `dd if=/sdcard/recovery_stock.img of=/dev/block/by-name/recovery conv=fsync`.
+- **Stock recovery backup:** it is on the PC in `backups/`, not on the box. Keep it.
 
 Normal boot (`boot`, `vbmeta`, `dtbo`, `super`, `env`) is **never** written by the flash
 stage — only the `recovery` partition is. Unlock writes only the `env` partition.

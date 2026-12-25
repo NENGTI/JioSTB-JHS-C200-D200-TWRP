@@ -8,11 +8,13 @@ EXPECT_MODEL="JHSC200"
 # --- TWRP image for this model ------------------------------------------------
 # The C200 image is a repack of Massacre80's franklin-twrp: TWRP userspace on the
 # JHSC200 stock recovery kernel+DTB, C200 remote map, flashimg stripped from
-# vbmeta/dtbo, display + BCB-safety services added. Built by tools/twrp_repack/.
+# vbmeta/dtbo, display + BCB-safety services added. Built by repack/.
 # Default path is relative to the toolkit; override with --image.
 IMAGE_DEFAULT="../tools/twrp_repack/out/twrp-3.7.1_12-jhsc200-repack.img"
 IMAGE_SHA256="16fd07ef65e84219aa4886db74cff776e074db838a42350e2221fa563e168779"  # tested v2 (display fix)
 IMAGE_SIZE=25165824
+# If that file is missing, flash-twrp.sh builds the image from this box's stock recovery and
+# Massacre80's release, which it offers to download (see get_upstream there).
 # Other known-good C200 builds accepted by the verifier (older, still bootable):
 IMAGE_SHA256_ALT="266243846de5f9ae938ba09478545ec68f700914484a04b3dae55047088d0ede"  # v1 (no display fix)
 

@@ -14,8 +14,8 @@ Throughout, `R=` means "run as root on the box" (via `su -c "…"` with Magisk, 
 - Root the box first (Magisk, or `jio-stb-root-tools`). Check:
   `H= adb shell "su -c id"` → must show `uid=0`.
 - Get adb to the box. Network: `H= adb connect <box-ip>:5555`.
-- Put the correct image in place (C200 repack present; D200 release downloaded — see
-  [`images/README.md`](images/README.md)).
+- The upstream TWRP image is downloaded for you after you type YES (25 MB; the C200 image is built from it — see
+  [`images/README.md`](images/README.md)). No internet on this PC? Put it into `images/` yourself first.
 - Safe dry run first: `H= ./flash-twrp.sh --dry-run`.
 
 ---
@@ -23,7 +23,7 @@ Throughout, `R=` means "run as root on the box" (via `su -c "…"` with Magisk, 
 ## 1. Detect (read-only)
 
 The script reads `ro.product.model` (JHSC200 → C200, JHSD200 → D200), `ro.product.device`
-(`franklin`), the build fingerprint, `ro.boot.vbmeta.device_state` (locked/unlocked),
+(`franklin`), the build fingerprint, the lock state from `/proc/cmdline` (properties can be faked),
 `ro.boot.verifiedbootstate`, and `ro.crypto.state`. It loads `lib/profiles/<model>.profile`.
 
 If `/data` is encrypted it warns that unlocking can factory-reset the box.
@@ -102,18 +102,13 @@ Manual equivalent: `H= ./flash-twrp.sh flash`.
 
 ## 5. Boot to TWRP + health check
 
-The script reboots to recovery (`adb reboot recovery`), waits for TWRP's adb, pushes
-`device/twrp_healthcheck.sh` to `/tmp`, and runs it. The check:
+TWRP has no network adb, so the script leaves `twrp_healthcheck.sh` in `/cache/twrpkit` together with a TWRP script, and
+restarts into recovery. TWRP runs the check by itself and restarts into Android, where the PC reads the report. The check:
 
-- confirms `recovery` reads back as the image just flashed (healthy flash),
-- confirms `boot` still has the `ANDROID!` magic (system will boot),
-- checks `misc`/BCB is empty and clears a stray `boot-recovery` (no recovery loop),
-- prints **PASS/FAIL in the TWRP terminal**, and on PASS reboots to system.
+- confirms `recovery` reads back as the image just flashed,
+- confirms `boot` still has the `ANDROID!` magic.
 
-By hand, in **TWRP → Advanced → Terminal**:
-```
-sh /tmp/twrp_healthcheck.sh <expected_recovery_sha256>
-```
+It writes no partition.
 
 ---
 
@@ -126,15 +121,14 @@ After the box is back on adb, test hardware entry:
 > power back in.** Keep holding until the logo, then release.
 
 This is the u-boot `preboot` → `upgrade_key` (GPIOE_2) → recovery path; it works even if
-Android or the kernel is broken, which is the whole point of having TWRP. The script
-checks whether the box entered recovery (over adb, or it asks you to confirm by eye),
-then reboots to system.
+Android or the kernel is broken, which is the whole point of having TWRP. TWRP leaves a marker in `/cache` and restarts
+by itself; the script reads the marker to know the test passed. It allows three tries.
 
 ---
 
 ## 7. Done
 
-Prints **"TWRP flashing done"** and reboots to system a final time. From then on:
+Prints **"TWRP flashing done"**. From then on:
 
 - Enter recovery any time: `adb reboot recovery`, or the rear-button method above.
 - Exit: TWRP → Reboot → System, or unplug power (the BCB-safety service clears a plain
@@ -148,5 +142,4 @@ Prints **"TWRP flashing done"** and reboots to system a final time. From then on
 
 - Stock recovery back: `./flash-twrp.sh restore-recovery [img]`.
 - Stock env back (then cold-boot): `./flash-twrp.sh restore-env <env_stock.bin>`.
-- From the box with no PC (rooted shell):
-  `dd if=/sdcard/recovery_stock.img of=/dev/block/by-name/recovery conv=fsync`.
+- The backup is on the PC only. There is no copy on the box.

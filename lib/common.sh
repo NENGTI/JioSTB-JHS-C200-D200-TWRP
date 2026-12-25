@@ -68,10 +68,12 @@ connect_device() {
 }
 
 # device shell (current uid) and binary-safe pull/push
-dsh()  { MSYS_NO_PATHCONV=1 "$ADB" -s "$DEV" shell "$@"; }
+dsh()  { MSYS_NO_PATHCONV=1 "$ADB" -s "$DEV" shell "$@" </dev/null; }   # adb must not swallow typed answers
 dout() { MSYS_NO_PATHCONV=1 "$ADB" -s "$DEV" exec-out "$@"; }   # binary-safe stdout
-dpush(){ MSYS_NO_PATHCONV=1 "$ADB" -s "$DEV" push "$@" >/dev/null; }
-dpull(){ MSYS_NO_PATHCONV=1 "$ADB" -s "$DEV" pull "$@" >/dev/null; }
+# On Windows adb.exe and python.exe need C:/... paths, not Git Bash's /c/...
+hostpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
+dpush(){ MSYS_NO_PATHCONV=1 "$ADB" -s "$DEV" push "$(hostpath "$1")" "$2" >/dev/null || die "could not copy $(basename "$1") to the box"; }
+dpull(){ MSYS_NO_PATHCONV=1 "$ADB" -s "$DEV" pull "$1" "$(hostpath "$2")" >/dev/null || die "could not copy $1 from the box"; }
 gp()   { dsh getprop "$1" | tr -d '\r'; }
 
 # ---------------------------------------------------------------- root discovery
@@ -103,6 +105,42 @@ rpull_block() { # rpull_block <devpath> <count_bytes_or_empty>
   fi
 }
 
+# run a local script file on the box as root (no quoting problems)
+rscript() { # rscript <hostfile> [args]
+  local f="$1"; shift
+  dpush "$f" /data/local/tmp/twrpkit_run.sh
+  rsh "sh /data/local/tmp/twrpkit_run.sh $*"
+}
+# The real lock state. Props can be faked (Play Integrity modules do), the kernel command line cannot.
+lock_state() {
+  local s=""
+  [ "$ROOT_MODE" = none ] || s=$(rsh "cat /proc/cmdline /proc/bootconfig 2>/dev/null" | tr -d '\r" ' | grep -oE 'vbmeta\.device_state=(un)?locked' | head -1 | cut -d= -f2) || true
+  [ -n "$s" ] || s=$(gp ro.boot.vbmeta.device_state)
+  echo "$s"
+}
+# "python3" on Windows is often only a Microsoft Store shortcut, so try each one for real.
+find_python() {
+  local c
+  for c in python3 python "py -3"; do
+    [ "$($c -c 'import sys; print(sys.version_info >= (3, 8))' 2>/dev/null | tr -d '\r')" = True ] && { echo "$c"; return 0; }
+  done
+  return 1
+}
+# wait until Android has finished booting; needs a boot id different from $1 when given
+boot_id() { dsh "cat /proc/sys/kernel/random/boot_id" 2>/dev/null | tr -d '\r' || true; }
+wait_android() { # wait_android <old boot id> <minutes>
+  local end=$(( $(date +%s) + $2 * 60 )) id
+  while [ "$(date +%s)" -lt "$end" ]; do
+    case "$DEV" in *:*) MSYS_NO_PATHCONV=1 "$ADB" connect "$DEV" >/dev/null 2>&1 || true;; esac
+    id=$(boot_id)
+    if [ -n "$id" ] && [ "$id" != "$1" ] && [ "$(gp sys.boot_completed 2>/dev/null)" = 1 ]; then
+      sleep 20; discover_root || true; return 0
+    fi
+    sleep 5
+  done
+  return 1
+}
+
 # ---------------------------------------------------------------- hashing
 host_sha() { (sha256sum "$1" 2>/dev/null || shasum -a 256 "$1") | awk '{print $1}'; }
 dev_sha()  { rsh "sha256sum $1" | awk '{print $1}' | tr -d '\r'; }       # sha of a device file on the box
@@ -116,21 +154,21 @@ dev_sha_n(){ rsh "toybox dd if=$1 bs=1048576 count=$2 2>/dev/null | sha256sum" |
 resolve_part() { # resolve_part <name>  -> prints device path on stdout, empty if none
   local name="$1" out
   # 1) stable by-name symlinks
-  out=$(rsh "[ -e /dev/block/by-name/$name ] && echo /dev/block/by-name/$name" | tr -d '\r')
+  out=$(rsh "[ -e /dev/block/by-name/$name ] && echo /dev/block/by-name/$name" | tr -d '\r') || true   # a miss must not end the script
   [ -n "$out" ] && { echo "$out"; return 0; }
-  out=$(rsh "[ -e /dev/block/bootdevice/by-name/$name ] && echo /dev/block/bootdevice/by-name/$name" | tr -d '\r')
+  out=$(rsh "[ -e /dev/block/bootdevice/by-name/$name ] && echo /dev/block/bootdevice/by-name/$name" | tr -d '\r') || true
   [ -n "$out" ] && { echo "$out"; return 0; }
   # 2) platform by-name (glob expanded by su's sh)
-  out=$(rsh "ls -d /dev/block/platform/*/by-name/$name 2>/dev/null | head -n1" | tr -d '\r')
+  out=$(rsh "ls -d /dev/block/platform/*/by-name/$name 2>/dev/null | head -n1" | tr -d '\r') || true
   [ -n "$out" ] && { echo "$out"; return 0; }
   # 3) sysfs PARTNAME scan -> /dev/block/<kname>
   local line kn
-  line=$(rsh "grep -lE PARTNAME=$name\$ /sys/class/block/*/uevent 2>/dev/null | head -n1" | tr -d '\r')
+  line=$(rsh "grep -lE PARTNAME=$name\$ /sys/class/block/*/uevent 2>/dev/null | head -n1" | tr -d '\r') || true
   if [ -n "$line" ]; then
     kn=$(printf '%s' "$line" | sed 's#/uevent##; s#.*/##')
     [ -n "$kn" ] && { echo "/dev/block/$kn"; return 0; }
   fi
-  echo ""; return 1
+  echo ""
 }
 part_start() { rsh "cat /sys/class/block/$1/start" | tr -d '\r;' | tr -dc '0-9'; }
 part_size()  { rsh "cat /sys/class/block/$1/size"  | tr -d '\r;' | tr -dc '0-9'; }

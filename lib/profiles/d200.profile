@@ -11,7 +11,7 @@ EXPECT_MODEL="JHSD200"
 # It is NOT redistributed here — download it from the repo's Releases and drop it in
 # images/, or pass --image. See images/README.md.
 IMAGE_DEFAULT="images/franklin-twrp-3.7.1_12-20261202.img"
-IMAGE_SHA256="d6ba9312"            # release asset digest prefix (verify full hash from the GitHub release page)
+IMAGE_SHA256="d6ba93120ffe9d7da9b90561d74147b80a8f66ae1956c1b07de64b5499910f1f"  # full digest from the GitHub release
 IMAGE_SIZE=25165824
 IMAGE_SHA256_ALT=""
 

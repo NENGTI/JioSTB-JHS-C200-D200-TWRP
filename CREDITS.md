@@ -33,10 +33,10 @@ The whole `franklin` scene (JHSD200 / JHSC200) comes from **Massacre80**
   the cold-boot unlock gate, and the staged flow.
 - The **in-TWRP health check** (`device/twrp_healthcheck.sh`).
 - The **C200 repack** of the TWRP image (stock JHSC200 kernel/DTB + C200 remote map
-  + display/BCB-safety services), built with `../tools/twrp_repack/`.
+  + display/BCB-safety services), built with `repack/`.
 
 ## Licensing / redistribution
 The upstream repos set their own terms. The Massacre80 TWRP binary is a
-"trust-the-author" image distributed only on its Releases page — **download it from
-there**; it is **not** redistributed in this folder. Jio firmware blobs and any
+"trust-the-author" image distributed only on its Releases page — the script **downloads it from
+there** onto your PC; it is **not** redistributed in this folder. Jio firmware blobs and any
 repacked images stay local. Do not republish them.

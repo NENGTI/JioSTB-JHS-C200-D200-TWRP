@@ -17,10 +17,7 @@ for %%G in (
   "%LocalAppData%\Programs\Git\bin\bash.exe"
 ) do if exist "%%~G" set "BASH=%%~G"
 
-if not defined BASH (
-  where bash >nul 2>nul && set "BASH=bash"
-)
-
+REM A bare "bash" is not used: on Windows that is usually WSL, which cannot run this script.
 if not defined BASH (
   echo.
   echo Git Bash was not found.
